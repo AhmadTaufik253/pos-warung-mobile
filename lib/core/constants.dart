@@ -4,7 +4,7 @@ class AppConstants {
   // Ganti ke IP LAN laptop Anda (cth: http://192.168.1.10:8000/api/v1) jika menggunakan device HP fisik via WiFi.
   // Gunakan 10.0.2.2 untuk Android Emulator bawaan Android Studio.
   // static const String baseUrl = 'http://10.0.2.2:8000/api/v1';
-  static const String baseUrl = 'http://127.0.0.1:8000/api/v1';
+  static const String baseUrl = 'http://127.0.0.1:8001/api/v1';
   // static const String baseUrl = 'http://192.168.1.9:8000/api/v1';
   // Catatan:
   // - Android Emulator : http://10.0.2.2:8000/api/v1

@@ -19,9 +19,11 @@ class ProductProvider with ChangeNotifier {
     }).toList();
   }
 
+  List<ProductModel> get allProducts => _products;
   List<CategoryModel> get categories => _categories;
   bool get isLoading => _isLoading;
   int? get selectedCategoryId => _selectedCategoryId;
+  String get searchQuery => _searchQuery;
 
   Future<void> loadData() async {
     _isLoading = true;

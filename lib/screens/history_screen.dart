@@ -98,7 +98,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Total Omset Terhitung', style: TextStyle(fontSize: 11, color: AppConstants.textMuted)),
+                            const Text('Total Omset (Transaksi Ditampilkan)', style: TextStyle(fontSize: 11, color: AppConstants.textMuted)),
                             const SizedBox(height: 2),
                             Text(
                               CurrencyFormat.toIdr(totalOmset),

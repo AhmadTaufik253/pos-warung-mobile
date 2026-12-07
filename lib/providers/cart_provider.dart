@@ -63,11 +63,19 @@ class CartProvider with ChangeNotifier {
       product: product,
       productUnitId: null,
       unitName: 'Nominal Rp ${nominalAmount.toStringAsFixed(0)} (~${qtyEquivalent.toStringAsFixed(3)} ${product.baseUnit})',
-      conversionFactor: 1.0,
+      conversionFactor: qtyEquivalent,
       price: nominalAmount,
       qty: 1,
       isNominal: true,
     );
+    notifyListeners();
+  }
+
+  void restoreCart(List<CartItemModel> restoredItems) {
+    _items.clear();
+    for (var item in restoredItems) {
+      _items[item.cartKey] = item;
+    }
     notifyListeners();
   }
 

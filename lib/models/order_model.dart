@@ -69,7 +69,7 @@ class OrderModel {
       cashTendered: double.parse((json['cash_tendered'] ?? 0).toString()),
       changeAmount: double.parse((json['change_amount'] ?? 0).toString()),
       status: json['status'] ?? 'completed',
-      transactionDate: DateTime.parse(json['transaction_date']),
+      transactionDate: DateTime.tryParse(json['transaction_date']?.toString() ?? '') ?? DateTime.now(),
       items: rawItems,
     );
   }

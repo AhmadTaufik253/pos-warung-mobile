@@ -28,6 +28,13 @@ class _CheckoutDialogState extends State<CheckoutDialog> {
     _cashController.text = cart.grandTotal.toStringAsFixed(0);
   }
 
+  @override
+  void dispose() {
+    _customerController.dispose();
+    _cashController.dispose();
+    super.dispose();
+  }
+
   Future<void> _submit(CartProvider cart) async {
     final grandTotal = cart.grandTotal;
     final cashGiven = double.tryParse(_cashController.text) ?? grandTotal;

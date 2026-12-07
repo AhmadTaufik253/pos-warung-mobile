@@ -23,6 +23,12 @@ class _NominalDialogState extends State<NominalDialog> {
     _recalculate();
   }
 
+  @override
+  void dispose() {
+    _nominalController.dispose();
+    super.dispose();
+  }
+
   void _recalculate() {
     final money = double.tryParse(_nominalController.text) ?? 0.0;
     final price = widget.product.baseSellPrice;

@@ -27,6 +27,12 @@ class _UnitInputItem {
   })  : nameController = TextEditingController(text: name),
         factorController = TextEditingController(text: factor.toStringAsFixed(factor.truncateToDouble() == factor ? 0 : 3)),
         priceController = TextEditingController(text: price.toStringAsFixed(0));
+
+  void dispose() {
+    nameController.dispose();
+    factorController.dispose();
+    priceController.dispose();
+  }
 }
 
 class _ProductFormScreenState extends State<ProductFormScreen> {
@@ -43,6 +49,21 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   bool _allowNominal = false;
   bool _isSaving = false;
   final List<_UnitInputItem> _unitRows = [];
+
+  @override
+  void dispose() {
+    _barcodeCtrl.dispose();
+    _nameCtrl.dispose();
+    _baseUnitCtrl.dispose();
+    _buyPriceCtrl.dispose();
+    _sellPriceCtrl.dispose();
+    _stockCtrl.dispose();
+    _minStockCtrl.dispose();
+    for (var u in _unitRows) {
+      u.dispose();
+    }
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -75,6 +96,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   }
 
   void _removeUnitRow(int index) {
+    _unitRows[index].dispose();
     setState(() {
       _unitRows.removeAt(index);
     });

@@ -18,6 +18,12 @@ class MasterProductScreen extends StatefulWidget {
 class _MasterProductScreenState extends State<MasterProductScreen> {
   final _searchCtrl = TextEditingController();
 
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
   void _openRestockDialog(ProductModel product) {
     final qtyCtrl = TextEditingController();
     bool isSubmitting = false;
@@ -127,8 +133,8 @@ class _MasterProductScreenState extends State<MasterProductScreen> {
     final productProv = Provider.of<ProductProvider>(context);
     final products = productProv.products;
 
-    // Kalkulasi total aset stok
-    final totalAsset = products.fold(0.0, (sum, p) => sum + (p.baseBuyPrice * p.currentStock));
+    // Kalkulasi total aset stok dari seluruh barang warung (bukan hanya yang terfilter pencarian)
+    final totalAsset = productProv.allProducts.fold(0.0, (sum, p) => sum + (p.baseBuyPrice * p.currentStock));
 
     return Scaffold(
       backgroundColor: AppConstants.bgLight,

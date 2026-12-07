@@ -19,7 +19,7 @@ class DebtPaymentModel {
       paymentAmount: double.parse(json['payment_amount'].toString()),
       paymentMethod: json['payment_method'] ?? 'cash',
       notes: json['notes'],
-      paidAt: DateTime.parse(json['paid_at']),
+      paidAt: DateTime.tryParse(json['paid_at']?.toString() ?? '') ?? DateTime.now(),
     );
   }
 }
@@ -63,7 +63,7 @@ class DebtModel {
       originalAmount: double.parse((json['original_amount'] ?? 0).toString()),
       remainingBalance: double.parse((json['remaining_balance'] ?? 0).toString()),
       status: json['status'] ?? 'unpaid',
-      createdAt: DateTime.parse(json['created_at']),
+      createdAt: DateTime.tryParse(json['created_at']?.toString() ?? '') ?? DateTime.now(),
       payments: rawPayments,
     );
   }

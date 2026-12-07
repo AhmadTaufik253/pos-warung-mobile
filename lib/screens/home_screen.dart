@@ -17,16 +17,161 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  @override
-  void initState() {
-    super.initState();
-    // Future.microtask(() => Provider.of<ProductProvider>(context, listen: false).loadData());
+  void _openHeldOrdersDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return FutureBuilder<List<dynamic>>(
+            future: ApiService.getHoldList(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const AlertDialog(
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircularProgressIndicator(color: AppConstants.primaryGreen),
+                      SizedBox(height: 12),
+                      Text('Memuat antrean ditahan...', style: TextStyle(fontSize: 12)),
+                    ],
+                  ),
+                );
+              }
+              if (snapshot.hasError) {
+                return AlertDialog(
+                  title: const Text('Antrean Ditahan'),
+                  content: Text('Gagal memuat: ${snapshot.error}'),
+                  actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup'))],
+                );
+              }
+              final holds = snapshot.data ?? [];
+              return AlertDialog(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                title: Row(
+                  children: [
+                    const Icon(LucideIcons.pauseCircle, color: AppConstants.amberWarning, size: 20),
+                    const SizedBox(width: 8),
+                    Text('Antrean Ditahan (${holds.length})', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                  ],
+                ),
+                content: SizedBox(
+                  width: double.maxFinite,
+                  child: holds.isEmpty
+                      ? const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 20),
+                          child: Center(
+                            child: Text('Tidak ada antrean yang ditahan', style: TextStyle(color: AppConstants.textMuted, fontSize: 13)),
+                          ),
+                        )
+                      : ListView.separated(
+                          shrinkWrap: true,
+                          itemCount: holds.length,
+                          separatorBuilder: (_, __) => const Divider(height: 12),
+                          itemBuilder: (context, index) {
+                            final hold = holds[index];
+                            final int orderId = hold['id'];
+                            final String label = hold['hold_label'] ?? 'Antrean #$orderId';
+                            final List items = hold['items'] ?? [];
+                            final double total = double.tryParse((hold['grand_total'] ?? hold['total_amount'] ?? 0).toString()) ?? 0.0;
+
+                            return ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                              subtitle: Text('${items.length} Barang • ${CurrencyFormat.toIdr(total)}', style: const TextStyle(fontSize: 11, color: AppConstants.textMuted)),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(LucideIcons.trash2, color: Colors.red, size: 18),
+                                    onPressed: () async {
+                                      try {
+                                        await ApiService.deleteHold(orderId);
+                                        setDialogState(() {});
+                                      } catch (e) {
+                                        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+                                      }
+                                    },
+                                  ),
+                                  ElevatedButton(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: AppConstants.primaryGreen,
+                                      foregroundColor: Colors.white,
+                                      visualDensity: VisualDensity.compact,
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    ),
+                                    onPressed: () async {
+                                      final cart = Provider.of<CartProvider>(context, listen: false);
+                                      final prods = Provider.of<ProductProvider>(context, listen: false).allProducts;
+
+                                      final List<CartItemModel> restoredList = [];
+                                      for (var it in items) {
+                                        final prodId = it['product_id'];
+                                        final prod = prods.firstWhere(
+                                          (p) => p.id == prodId,
+                                          orElse: () => ProductModel(
+                                            id: prodId,
+                                            name: it['product_name'] ?? 'Barang',
+                                            baseUnit: it['unit_name'] ?? 'pcs',
+                                            baseBuyPrice: 0,
+                                            baseSellPrice: double.parse((it['selling_price'] ?? 0).toString()),
+                                            currentStock: 999,
+                                            minStockAlert: 0,
+                                            allowNominalBuy: false,
+                                            units: [],
+                                          ),
+                                        );
+                                        final unitId = it['product_unit_id'];
+                                        final key = unitId != null ? '$prodId-$unitId' : '$prodId-item-${DateTime.now().millisecondsSinceEpoch}';
+                                        restoredList.add(
+                                          CartItemModel(
+                                            cartKey: key,
+                                            product: prod,
+                                            productUnitId: unitId,
+                                            unitName: it['unit_name'] ?? prod.baseUnit,
+                                            conversionFactor: double.parse((it['conversion_factor'] ?? 1.0).toString()),
+                                            price: double.parse((it['selling_price'] ?? 0).toString()),
+                                            qty: double.parse((it['quantity'] ?? 1).toString()),
+                                          ),
+                                        );
+                                      }
+
+                                      cart.restoreCart(restoredList);
+                                      try {
+                                        await ApiService.deleteHold(orderId);
+                                      } catch (_) {}
+
+                                      if (ctx.mounted) Navigator.pop(ctx);
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            backgroundColor: AppConstants.primaryGreen,
+                                            content: Text('Antrean "$label" berhasil dipulihkan ke kasir!'),
+                                          ),
+                                        );
+                                      }
+                                    },
+                                    child: const Text('Buka', style: TextStyle(fontSize: 11)),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                ),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
+                ],
+              );
+            },
+          );
+        },
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final productProv = Provider.of<ProductProvider>(context);
-    final cartProv = Provider.of<CartProvider>(context);
 
     return Scaffold(
       backgroundColor: AppConstants.bgLight,
@@ -42,7 +187,13 @@ class _HomeScreenState extends State<HomeScreen> {
         foregroundColor: Colors.white,
         actions: [
           IconButton(
+            icon: const Icon(LucideIcons.pauseCircle, size: 20),
+            tooltip: 'Antrean Ditahan',
+            onPressed: _openHeldOrdersDialog,
+          ),
+          IconButton(
             icon: const Icon(LucideIcons.refreshCw, size: 18),
+            tooltip: 'Refresh Katalog',
             onPressed: () => productProv.loadData(),
           ),
         ],
@@ -109,7 +260,6 @@ class _HomeScreenState extends State<HomeScreen> {
                           padding: const EdgeInsets.all(12),
                           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                             crossAxisCount: 2,
-                            // childAspectRatio: 0.65,
                             childAspectRatio: 0.88,
                             crossAxisSpacing: 10,
                             mainAxisSpacing: 10,
@@ -124,95 +274,57 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
 
-      // Ubah dari bottomNavigationBar menjadi bottomSheet
-      bottomSheet: cartProv.items.isEmpty
-          ? null
-          : Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border(top: BorderSide(color: AppConstants.borderGrey)),
-                boxShadow: [
-                  BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 6, offset: const Offset(0, -2))
-                ],
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('${cartProv.totalItemCount} Item Terpilih', style: const TextStyle(fontSize: 11, color: AppConstants.textMuted)),
-                        Text(CurrencyFormat.toIdr(cartProv.grandTotal), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppConstants.primaryGreen)),
-                      ],
-                    ),
-                  ),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppConstants.accentGreen,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                    onPressed: () {
-                      showModalBottomSheet(
-                        context: context,
-                        isScrollControlled: true,
-                        backgroundColor: Colors.transparent,
-                        builder: (_) => const CartBottomSheet(),
-                      );
-                    },
-                    icon: const Icon(LucideIcons.shoppingBag, size: 16),
-                    label: const Text('Keranjang', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                  ),
-                ],
-              ),
+      // Consumer CartProvider mencegah rebuild GridView saat isi keranjang berubah
+      bottomSheet: Consumer<CartProvider>(
+        builder: (context, cartProv, _) {
+          if (cartProv.items.isEmpty) return const SizedBox.shrink();
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: AppConstants.borderGrey)),
+              boxShadow: [
+                BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 6, offset: const Offset(0, -2))
+              ],
             ),
-      // Floating Bottom Navigation Bar (Keranjang Ringkas)
-      // bottomNavigationBar: cartProv.items.isEmpty
-      //     ? null
-      //     : Container(
-      //         padding: const EdgeInsets.all(12),
-      //         decoration: BoxDecoration(
-      //           color: Colors.white,
-      //           boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10, offset: const Offset(0, -3))],
-      //         ),
-      //         child: SafeArea(
-      //           child: Row(
-      //             children: [
-      //               Expanded(
-      //                 child: Column(
-      //                   mainAxisSize: MainAxisSize.min,
-      //                   crossAxisAlignment: CrossAxisAlignment.start,
-      //                   children: [
-      //                     Text('${cartProv.totalItemCount} Item Terpilih', style: const TextStyle(fontSize: 11, color: AppConstants.textMuted)),
-      //                     Text(CurrencyFormat.toIdr(cartProv.grandTotal), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppConstants.primaryGreen)),
-      //                   ],
-      //                 ),
-      //               ),
-      //               ElevatedButton.icon(
-      //                 style: ElevatedButton.styleFrom(
-      //                   backgroundColor: AppConstants.accentGreen,
-      //                   foregroundColor: Colors.white,
-      //                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      //                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      //                 ),
-      //                 onPressed: () {
-      //                   showModalBottomSheet(
-      //                     context: context,
-      //                     isScrollControlled: true,
-      //                     backgroundColor: Colors.transparent,
-      //                     builder: (_) => const CartBottomSheet(),
-      //                   );
-      //                 },
-      //                 icon: const Icon(LucideIcons.shoppingBag, size: 18),
-      //                 label: const Text('Buka Keranjang', style: TextStyle(fontWeight: FontWeight.bold)),
-      //               ),
-      //             ],
-      //           ),
-      //         ),
-      //       ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${cartProv.totalItemCount} Item Terpilih', style: const TextStyle(fontSize: 11, color: AppConstants.textMuted)),
+                      Text(CurrencyFormat.toIdr(cartProv.grandTotal), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppConstants.primaryGreen)),
+                    ],
+                  ),
+                ),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppConstants.accentGreen,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () {
+                    showModalBottomSheet(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (_) => const CartBottomSheet(),
+                    );
+                  },
+                  icon: const Icon(LucideIcons.shoppingBag, size: 16),
+                  label: const Text('Keranjang', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
     );
   }
 }
@@ -400,119 +512,5 @@ class _ProductCardState extends State<_ProductCard> {
         ],
       ),
     );
-    // return Container(
-    //   padding: const EdgeInsets.all(10),
-    //   decoration: BoxDecoration(
-    //     color: Colors.white,
-    //     borderRadius: BorderRadius.circular(14),
-    //     border: Border.all(color: AppConstants.borderGrey),
-    //   ),
-    //   child: Column(
-    //     crossAxisAlignment: CrossAxisAlignment.start,
-    //     children: [
-    //       Row(
-    //         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-    //         children: [
-    //           Text(
-    //             widget.product.barcode ?? '-',
-    //             style: const TextStyle(fontSize: 9, color: AppConstants.textMuted, fontWeight: FontWeight.bold),
-    //           ),
-    //           Container(
-    //             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-    //             decoration: BoxDecoration(
-    //               color: isOutOfStock ? Colors.red.shade50 : AppConstants.lightGreen,
-    //               borderRadius: BorderRadius.circular(6),
-    //             ),
-    //             child: Text(
-    //               isOutOfStock ? 'Habis' : '${CurrencyFormat.formatStock(widget.product.currentStock)} ${widget.product.baseUnit}',
-    //               style: TextStyle(
-    //                 fontSize: 9,
-    //                 fontWeight: FontWeight.bold,
-    //                 color: isOutOfStock ? Colors.red.shade700 : AppConstants.primaryGreen,
-    //               ),
-    //             ),
-    //           ),
-    //         ],
-    //       ),
-    //       const SizedBox(height: 6),
-    //       Text(
-    //         widget.product.name,
-    //         maxLines: 2,
-    //         overflow: TextOverflow.ellipsis,
-    //         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-    //       ),
-    //       const Spacer(),
-
-    //       // Dropdown menggunakan tipe int (ID unik)
-    //       if (widget.product.units.length > 1)
-    //         DropdownButton<int>(
-    //           isExpanded: true,
-    //           underline: const SizedBox(),
-    //           value: _selectedUnitId,
-    //           items: widget.product.units.map((u) {
-    //             return DropdownMenuItem<int>(
-    //               value: u.id,
-    //               child: Text(
-    //                 '${u.unitName} - ${CurrencyFormat.toIdr(u.sellPrice)}',
-    //                 style: const TextStyle(fontSize: 10),
-    //               ),
-    //             );
-    //           }).toList(),
-    //           onChanged: (newId) {
-    //             if (newId != null) {
-    //               setState(() => _selectedUnitId = newId);
-    //             }
-    //           },
-    //         )
-    //       else
-    //         Padding(
-    //           padding: const EdgeInsets.symmetric(vertical: 4),
-    //           child: Text(
-    //             CurrencyFormat.toIdr(unitToUse.sellPrice),
-    //             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppConstants.primaryGreen),
-    //           ),
-    //         ),
-
-    //       Row(
-    //         children: [
-    //           Expanded(
-    //             child: ElevatedButton(
-    //               style: ElevatedButton.styleFrom(
-    //                 backgroundColor: AppConstants.accentGreen,
-    //                 foregroundColor: Colors.white,
-    //                 padding: const EdgeInsets.symmetric(vertical: 6),
-    //                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-    //               ),
-    //               onPressed: isOutOfStock
-    //                   ? null
-    //                   : () {
-    //                       try {
-    //                         cart.addProduct(widget.product, unitToUse);
-    //                       } catch (e) {
-    //                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
-    //                       }
-    //                     },
-    //               child: const Text('+ Tambah', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-    //             ),
-    //           ),
-    //           if (widget.product.allowNominalBuy && !isOutOfStock) ...[
-    //             const SizedBox(width: 4),
-    //             InkWell(
-    //               onTap: () => showDialog(
-    //                 context: context,
-    //                 builder: (_) => NominalDialog(product: widget.product),
-    //               ),
-    //               child: Container(
-    //                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-    //                 decoration: BoxDecoration(color: Colors.amber.shade600, borderRadius: BorderRadius.circular(8)),
-    //                 child: const Text('Rp', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11)),
-    //               ),
-    //             ),
-    //           ],
-    //         ],
-    //       ),
-    //     ],
-    //   ),
-    // );
   }
 }
